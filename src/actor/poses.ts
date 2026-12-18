@@ -213,6 +213,18 @@ const GLARE: Pose = overlay(
   { hipsY: HIP_HEIGHT - PLANT - 0.018, hipsX: 4 * D },
 );
 
+const SIT_GLARE = overlay(SIT, {
+  torso: [10 * D, 0, 0],
+  neck: [6 * D, 0, 0],
+  head: [8 * D, 4 * D, -4 * D],
+  upperarm_l: [-22 * D, 8 * D, 16 * D],
+  lowerarm_l: [-98 * D, 0, 8 * D],
+  hand_l: [0, 0, 10 * D],
+  upperarm_r: [-22 * D, -8 * D, -16 * D],
+  lowerarm_r: [-98 * D, 0, -8 * D],
+  hand_r: [0, 0, -10 * D],
+});
+
 function overlay(base: Pose, rot: JointMap, extra?: Partial<Omit<Pose, "rot">>): Pose {
   return { ...base, ...extra, rot: { ...base.rot, ...rot } };
 }
@@ -534,6 +546,16 @@ export const CLIPS: Record<string, ClipDef> = {
       [0.28, SIT_FIDGET],
       [1.1, SIT_FIDGET],
       [2, SIT],
+    ]),
+  },
+  Sitting_Glaring: {
+    kind: "keys",
+    duration: 1.75,
+    keys: keys([
+      [0, SIT],
+      [0.28, SIT_GLARE],
+      [1.35, SIT_GLARE],
+      [1.75, SIT],
     ]),
   },
   Walk_Loop: { kind: "walk", duration: WALK_DURATION },
