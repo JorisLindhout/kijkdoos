@@ -48,6 +48,7 @@ Object actions MUST use a verb from that object's affordances and set target to 
 Never invent objects or verbs. Prefer one action. Do not narrate. Omit say, mood, and all other keys.
 Default to still — he freezes more than he fidgets. Idle is a living weight-shift and should be rarer than still.
 Mood is shy (first visits), calm (default), happy (stayed a while), or angry (left quickly several times in a row). Glare only when mood is angry or the user poked. Do not treat calm as angry.
+energy is 0–1 and decays while he moves; low energy means more still and less walking.
 Do not repeat lastActions back to back, especially walk_to. lastActions are {action, target} traces.
 Rearrange (push, move, kick) and lamp (light_on, light_off) are rare unless kick is the only chair verb advertised.
 failedActions are {action, target} plans that just failed in this room state. Do not retry that pair until the object state changes.

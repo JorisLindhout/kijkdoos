@@ -40,6 +40,9 @@ export function dummyThink(snapshot: Snapshot): Plan {
   const darkHabit = summary?.darkHabit ?? false;
   const neverSat = summary?.neverSatLast10 ?? false;
   const pokedOften = (summary?.pokeRateLast10 ?? 0) >= 3;
+  const energy = snapshot.character.energy ?? 0.72;
+  const tired = energy < 0.38;
+  const lively = energy > 0.75;
   const rearranged = last
     .slice(-6)
     .some((entry) => REARRANGE.has(entry.action) && !skipped(entry.action, entry.target));
@@ -90,16 +93,19 @@ export function dummyThink(snapshot: Snapshot): Plan {
   }
 
   if (snapshot.character.seated || pose === "sit") {
-    if (!recent("stand") && Math.random() < (angry ? 0.04 : 0.08)) return { action: "stand" };
+    const standChance = tired ? 0.03 : angry ? 0.04 : 0.08;
+    if (!recent("stand") && Math.random() < standChance) return { action: "stand" };
     const pick = Math.random();
-    const stillCut = angry || angryStreak ? 0.72 : 0.65;
+    let stillCut = angry || angryStreak ? 0.72 : 0.65;
+    if (tired) stillCut += 0.08;
+    else if (lively) stillCut -= 0.06;
     if (pick < stillCut) return { action: "still" };
     if (pick < stillCut + 0.12) return { action: "fidget" };
     if (pick < stillCut + 0.22) return { action: "look_at_user" };
     return { action: "idle" };
   }
 
-  const sitChance = neverSat ? 0.03 : shy ? 0.06 : 0.1;
+  const sitChance = (neverSat ? 0.03 : shy ? 0.06 : 0.1) * (tired ? 1.45 : 1);
   if (chairSit && !recent("sit", chairSit.id) && Math.random() < sitChance) {
     return { action: "sit", target: chairSit.id };
   }
@@ -113,7 +119,9 @@ export function dummyThink(snapshot: Snapshot): Plan {
     const pick = Math.random();
     const glareBoost = pokedOften || angry ? 0.06 : angryStreak || failCount >= 3 ? 0.03 : 0;
     const waveCut = shy || pokedOften ? 0 : 0.03;
-    const stillCut = neverSat ? 0.74 : angry || angryStreak || failCount >= 3 ? 0.72 : 0.65;
+    let stillCut = neverSat ? 0.74 : angry || angryStreak || failCount >= 3 ? 0.72 : 0.65;
+    if (tired) stillCut += 0.1;
+    else if (lively) stillCut -= 0.08;
     if (pick < stillCut) return { action: "still" };
     if (pick < stillCut + 0.1) return { action: "fidget" };
     if (pick < stillCut + 0.18) return { action: "look_at_user" };
@@ -121,7 +129,7 @@ export function dummyThink(snapshot: Snapshot): Plan {
     if (pick < stillCut + 0.22 + glareBoost) return { action: "emote" };
     if (waveCut && pick < stillCut + 0.22 + glareBoost + waveCut) return { action: "wave" };
     if (pick < stillCut + 0.28 + glareBoost + waveCut) return { action: "idle" };
-    if (recent("walk_to")) return { action: "still" };
+    if (recent("walk_to") || (tired && Math.random() < 0.65)) return { action: "still" };
     return { action: "walk_to" };
   }
 

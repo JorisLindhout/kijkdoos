@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
   AdditiveBlending,
@@ -35,7 +35,7 @@ const BULB_PROFILE = [
 ].map(([x, y]) => new Vector2(x, y));
 
 function useHaloMap() {
-  return useMemo(() => {
+  const map = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 256;
     canvas.height = 256;
@@ -51,6 +51,8 @@ function useHaloMap() {
     ctx.fillRect(0, 0, 256, 256);
     return new CanvasTexture(canvas);
   }, []);
+  useEffect(() => () => map?.dispose(), [map]);
+  return map;
 }
 
 export function CeilingLamp({ metrics }: { metrics: ShoeboxMetrics }) {
