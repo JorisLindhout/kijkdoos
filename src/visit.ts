@@ -1,4 +1,9 @@
-import { isPeakAngerState, PEAK_FAIL_COUNT, type Mood, type VisitSummary } from "./brain/schema";
+import {
+  isPeakAngerState,
+  PEAK_SHORT_STREAK,
+  type Mood,
+  type VisitSummary,
+} from "./brain/schema";
 import {
   defaultChairUV,
   getBadChair,
@@ -13,6 +18,10 @@ const KEY = "kijkdoos.visit.v1";
 const LOG_CAP = 40;
 const SHORT_MS = 30_000;
 const LONG_MS = 120_000;
+/** Visibility flicker / HMR: too short to count as a visit. */
+const BLIP_MS = 2_000;
+/** Tab-switch grace: come back within this and the visit continues. */
+const HIDE_GRACE_MS = 20_000;
 
 export type { Mood, VisitSummary };
 
@@ -40,9 +49,13 @@ export type LiveVisit = {
   maxStareS: number;
   sat: boolean;
   failCount: number;
+  visibleMs: number;
+  lastVisibleAt: number;
+  hidden: boolean;
 };
 
 let live: LiveVisit | null = null;
+let hideTimer: ReturnType<typeof setTimeout> | null = null;
 
 function emptySave(metrics?: ShoeboxMetrics): Save {
   return {
@@ -81,7 +94,12 @@ export function moodFromLog(log: VisitRow[]): Mood {
   if (log.length === 0) return "shy";
   const last = log[log.length - 1];
   const lastFive = log.slice(-5);
-  if (last.durationMs < SHORT_MS) return "angry";
+  let shortStreak = 0;
+  for (let i = log.length - 1; i >= 0; i -= 1) {
+    if (log[i].durationMs < SHORT_MS) shortStreak += 1;
+    else break;
+  }
+  if (shortStreak >= PEAK_SHORT_STREAK) return "angry";
   if (lastFive.filter((row) => row.durationMs >= LONG_MS).length >= 3) return "happy";
   if (last.durationMs >= LONG_MS) return "happy";
   return "calm";
@@ -107,22 +125,64 @@ export function summarizeLog(log: VisitRow[]): VisitSummary {
 }
 
 export function hydrateVisit(metrics: ShoeboxMetrics): { mood: Mood; summary: VisitSummary } {
-  if (live) return { mood: live.mood, summary: summarizeLog(loadSave(metrics).log) };
+  cancelHideTimer();
+  if (live) {
+    resumeVisit();
+    return { mood: live.mood, summary: summarizeLog(loadSave(metrics).log) };
+  }
   const save = loadSave(metrics);
   hydrateFurniture(
     { chair: save.chair, lightOn: save.lightOn, badChair: save.badChair },
     metrics,
   );
   const mood = moodFromLog(save.log);
+  const now = Date.now();
   live = {
-    startedAt: Date.now(),
+    startedAt: now,
     mood,
     poked: false,
     maxStareS: 0,
     sat: false,
     failCount: 0,
+    visibleMs: 0,
+    lastVisibleAt: now,
+    hidden: false,
   };
   return { mood, summary: summarizeLog(save.log) };
+}
+
+function cancelHideTimer() {
+  if (hideTimer == null) return;
+  clearTimeout(hideTimer);
+  hideTimer = null;
+}
+
+function visibleMs(now = Date.now()) {
+  if (!live) return 0;
+  if (live.hidden) return live.visibleMs;
+  return live.visibleMs + Math.max(0, now - live.lastVisibleAt);
+}
+
+function pauseVisit() {
+  if (!live || live.hidden) return;
+  live.visibleMs = visibleMs();
+  live.hidden = true;
+}
+
+function resumeVisit() {
+  if (!live) return;
+  live.hidden = false;
+  live.lastVisibleAt = Date.now();
+}
+
+/** Hidden tab: pause the clock; end the visit if they stay away. */
+export function scheduleEndVisit() {
+  pauseVisit();
+  if (hideTimer != null) return;
+  hideTimer = setTimeout(() => {
+    hideTimer = null;
+    endVisit();
+  }, HIDE_GRACE_MS);
 }
 
 export function noteVisitPoke() {
@@ -152,7 +212,6 @@ export function isPeakAnger() {
 export function noteVisitFail() {
   if (!live) return;
   live.failCount += 1;
-  if (live.failCount >= PEAK_FAIL_COUNT) live.mood = "angry";
 }
 
 export function getVisitSummary(): VisitSummary {
@@ -160,24 +219,26 @@ export function getVisitSummary(): VisitSummary {
 }
 
 export function endVisit() {
+  cancelHideTimer();
   if (!live) return;
-  const durationMs = Math.max(0, Date.now() - live.startedAt);
-  const save = loadSave();
-  save.chair = getChairUV();
-  save.lightOn = getLightOn();
-  save.badChair = getBadChair();
-  save.log.push({
+  const durationMs = Math.max(0, visibleMs());
+  const row: Omit<VisitRow, "lightOn"> = {
     endedAt: Date.now(),
     durationMs,
     poked: live.poked,
     maxStareS: live.maxStareS,
     sat: live.sat,
-    lightOn: save.lightOn,
     mood: live.mood,
-  });
+  };
+  live = null;
+  if (durationMs < BLIP_MS) return;
+  const save = loadSave();
+  save.chair = getChairUV();
+  save.lightOn = getLightOn();
+  save.badChair = getBadChair();
+  save.log.push({ ...row, lightOn: save.lightOn });
   save.log = save.log.slice(-LOG_CAP);
   writeSave(save);
-  live = null;
 }
 
 export function persistFurnitureNow() {

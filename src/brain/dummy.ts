@@ -111,7 +111,7 @@ export function dummyThink(snapshot: Snapshot): Plan {
 
   if (pose === "idle" || pose === "still" || pose === "look") {
     const pick = Math.random();
-    const glareBoost = pokedOften || angry || angryStreak || failCount >= 3 ? 0.08 : 0;
+    const glareBoost = pokedOften || angry ? 0.06 : angryStreak || failCount >= 3 ? 0.03 : 0;
     const waveCut = shy || pokedOften ? 0 : 0.03;
     const stillCut = neverSat ? 0.74 : angry || angryStreak || failCount >= 3 ? 0.72 : 0.65;
     if (pick < stillCut) return { action: "still" };

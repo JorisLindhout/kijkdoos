@@ -18,9 +18,9 @@ export const ACTIONS = [...SELF_ACTIONS, ...OBJECT_VERBS] as const;
 
 export type Mood = "shy" | "angry" | "happy" | "calm";
 
-/** Consecutive visits under 30s needed for peak anger (far-away kick). */
+/** Consecutive visits under 30s needed for angry mood and peak anger (far-away kick). */
 export const PEAK_SHORT_STREAK = 2;
-/** Failed moves this visit that also count as peak anger. */
+/** Failed moves this visit that also count as peak anger. Does not change mood by itself. */
 export const PEAK_FAIL_COUNT = 3;
 
 export function isPeakAngerState(

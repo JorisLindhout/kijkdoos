@@ -5,7 +5,7 @@ import { ACTOR_LOGIC, Controller, THOUGHT_CAP } from "../actor/Controller";
 import { requestPlan } from "../brain/client";
 import { DEV, logDevCheatsheet } from "../dev";
 import { PaletteBridge, usePalette } from "../useTheme";
-import { endVisit, hydrateVisit, noteVisitStare } from "../visit";
+import { endVisit, hydrateVisit, noteVisitStare, scheduleEndVisit } from "../visit";
 import { CeilingLamp, OFF_FILL } from "./CeilingLamp";
 import { ChairBox } from "./ChairBox";
 import { CHAIR_ID, getChairUV, getLightOn, LAMP_ID, setChairUV, useFurniture } from "./furniture";
@@ -165,7 +165,7 @@ export function Kijkdoos() {
   useEffect(() => {
     const hide = () => endVisit();
     const onVis = () => {
-      if (document.visibilityState === "hidden") hide();
+      if (document.visibilityState === "hidden") scheduleEndVisit();
       else bootVisit();
     };
     window.addEventListener("pagehide", hide);

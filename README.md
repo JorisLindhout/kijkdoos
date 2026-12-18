@@ -76,14 +76,16 @@ Mood is an input to the brain, not an output. The model/dummy does not set mood.
 
 **Mood** is derived from the visit log when a visit starts (`moodFromLog` in `src/visit.ts`). It is not a pose and not a brain output.
 
-Last **40** visits (oldest dropped):
+Last **40** visits (oldest dropped). Visits under 2 s are not logged.
 
 - empty log → `shy`
-- last visit under 30 s → `angry`
+- **two or more** consecutive visits under 30 s → `angry`
 - last visit ≥ 2 min, **or** at least 3 of the last 5 that long → `happy`
 - otherwise → `calm`
 
-**Peak anger** (far-away `kick` may be advertised): `failCount >= 3` this visit, or mood `angry` with a trailing short-visit streak ≥ 2. Three fails this visit also force live mood to `angry`.
+A single short peek after a longer stay stays `calm`. Tab switches under 20 s pause the clock and resume the same visit.
+
+**Peak anger** (far-away `kick` may be advertised): `failCount >= 3` this visit, or mood `angry` (which already means a short-visit streak ≥ 2). Failed moves do not change mood by themselves.
 
 **Behaviour** is the plan stream plus the boot tableau. Dummy weights still / glare / sit / lamp / kick from mood and summary fields:
 
@@ -92,7 +94,7 @@ Last **40** visits (oldest dropped):
 - `darkHabit` — lamp off in at least 3 of the last 5 visits
 - `pokeRateLast10`
 
-A visit starts when the page is shown (`hydrateVisit`) and ends on `pagehide` or `visibilityState === "hidden"` (`endVisit`). Coming back starts a new visit.
+A visit starts when the page is shown (`hydrateVisit`). `pagehide` ends it immediately. `visibilityState === "hidden"` waits 20 s; coming back sooner continues the same visit. Visible time only counts toward duration.
 
 ## Boot tableau
 
