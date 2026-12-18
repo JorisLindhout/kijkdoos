@@ -56,6 +56,7 @@ export type LiveVisit = {
 
 let live: LiveVisit | null = null;
 let hideTimer: ReturnType<typeof setTimeout> | null = null;
+let visitGen = 0;
 
 function emptySave(metrics?: ShoeboxMetrics): Save {
   return {
@@ -137,6 +138,7 @@ export function hydrateVisit(metrics: ShoeboxMetrics): { mood: Mood; summary: Vi
   );
   const mood = moodFromLog(save.log);
   const now = Date.now();
+  visitGen += 1;
   live = {
     startedAt: now,
     mood,
@@ -195,6 +197,10 @@ export function noteVisitSit() {
 
 export function noteVisitStare(seconds: number) {
   if (live) live.maxStareS = Math.max(live.maxStareS, seconds);
+}
+
+export function getVisitGen() {
+  return visitGen;
 }
 
 export function getLiveMood(): Mood {

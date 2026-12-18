@@ -70,6 +70,7 @@ function Scene() {
 
   useEffect(() => {
     const el = gl.domElement;
+    const hover = window.matchMedia("(hover: hover) and (pointer: fine)");
     let inside = false;
     const enter = () => {
       inside = true;
@@ -77,10 +78,15 @@ function Scene() {
     const leave = () => {
       inside = false;
     };
+    const staring = () => {
+      if (document.visibilityState === "hidden") return false;
+      if (hover.matches) return inside;
+      return true;
+    };
     el.addEventListener("pointerenter", enter);
     el.addEventListener("pointerleave", leave);
     const id = window.setInterval(() => {
-      if (inside) {
+      if (staring()) {
         c.stareSeconds += 0.25;
         noteVisitStare(c.stareSeconds);
       } else c.stareSeconds = 0;
@@ -129,12 +135,20 @@ async function think(
   metrics: ShoeboxMetrics,
   isCancelled: () => boolean,
 ) {
-  if (controller.walkBusy() || controller.thoughts >= THOUGHT_CAP) return;
-  const plan = await requestPlan(controller.snapshot(metrics));
-  if (isCancelled() || !plan) return;
-  controller.poked = false;
-  controller.thoughts += 1;
-  controller.applyPlan(plan, metrics);
+  controller.noteVisit();
+  if (controller.thinking || controller.walkBusy() || controller.thoughts >= THOUGHT_CAP) {
+    return;
+  }
+  controller.thinking = true;
+  try {
+    const plan = await requestPlan(controller.snapshot(metrics));
+    if (isCancelled() || !plan) return;
+    controller.poked = false;
+    controller.thoughts += 1;
+    controller.applyPlan(plan, metrics);
+  } finally {
+    controller.thinking = false;
+  }
 }
 
 function bootVisit() {

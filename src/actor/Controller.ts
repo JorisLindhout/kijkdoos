@@ -67,6 +67,7 @@ import { floorPoint, remapFloor, type ShoeboxMetrics } from "../scene/shoebox";
 import {
   getLiveMood,
   getFailCount,
+  getVisitGen,
   getVisitSummary,
   isPeakAnger,
   noteVisitFail,
@@ -76,7 +77,7 @@ import {
 } from "../visit";
 
 export const THOUGHT_CAP = 40;
-export const ACTOR_LOGIC = 78;
+export const ACTOR_LOGIC = 79;
 const STILL_MIN = 12;
 const STILL_MAX = 36;
 const WALK_REST_MIN = 8;
@@ -157,7 +158,9 @@ export class Controller {
   energy = 0.72;
   stareSeconds = 0;
   poked = false;
+  thinking = false;
   play: PlayClip | null = null;
+  private visitGen = -1;
   private walk: Walk | null = null;
   private path: FloorXZ[] = [];
   private walkDest: FloorXZ | null = null;
@@ -195,7 +198,20 @@ export class Controller {
   } | null = null;
   private failedAt = new Map<string, string>();
 
+  /** New visit: thought cap, poke, and energy start over. Same visit is a no-op. */
+  noteVisit() {
+    const gen = getVisitGen();
+    if (this.visitGen === gen) return;
+    this.visitGen = gen;
+    this.thoughts = 0;
+    this.energy = 0.72;
+    this.poked = false;
+    this.stareSeconds = 0;
+    this.lastActions = [];
+  }
+
   start(metrics: ShoeboxMetrics) {
+    this.noteVisit();
     if (this.started) {
       this.keepInRoom(metrics);
       return;
@@ -300,7 +316,7 @@ export class Controller {
       return;
     }
     if (kind === "glare") {
-      this.oneShot(CLIP.glare, "glare");
+      this.glare();
       this.record("glare");
       return;
     }
@@ -496,7 +512,7 @@ export class Controller {
         this.oneShot(CLIP.wave, "wave");
         break;
       case "glare":
-        this.oneShot(CLIP.glare, "glare");
+        this.glare();
         break;
       case "emote":
         this.emote();
@@ -561,7 +577,7 @@ export class Controller {
   clickCharacter() {
     this.poked = true;
     noteVisitPoke();
-    this.oneShot(CLIP.glare, "glare");
+    this.glare();
     this.record("glare");
   }
 
@@ -609,7 +625,11 @@ export class Controller {
   tick(dt: number, metrics: ShoeboxMetrics, contact?: WalkContact | null, soles?: FloorXZ | null) {
     this.lastMetrics = metrics;
     if (soles) this.lastSoles = soles;
-    this.energy = Math.min(1, Math.max(0.05, this.energy - 0.008 * dt));
+    if (this.pose === "still" || (this.seated && this.pose === "sit")) {
+      this.energy = Math.min(1, this.energy + 0.00035 * dt);
+    } else {
+      this.energy = Math.min(1, Math.max(0.05, this.energy - 0.0012 * dt));
+    }
     if (this.quiet > 0) this.quiet = Math.max(0, this.quiet - dt);
     const later = this.afterTick;
     this.afterTick = null;
@@ -935,6 +955,14 @@ export class Controller {
       if (onStood) onStood();
       else this.stillStand();
     };
+  }
+
+  private glare() {
+    if (this.seated) {
+      this.seatedShot(CLIP.sitGlare, "glare");
+      return;
+    }
+    this.oneShot(CLIP.glare, "glare");
   }
 
   private oneShot(clip: string, pose: ActorPose) {

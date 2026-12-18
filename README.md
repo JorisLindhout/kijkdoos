@@ -33,7 +33,7 @@ The browser never calls `dummyThink`. Every think tick is `fetch("/api/think")` 
 
 Plans are `{ action, target? }`. Invalid action → 400. Unadvertised or unaffordable plan → `{ action: "idle" }`. The worker also fills a missing `target` when exactly one object offers that verb.
 
-The scene asks for a plan every **8 s**, unless `walkBusy()` (walk, sit, stand, chair tween, one-shot, still hold, **wander rest**, turns) or `thoughts >= 40` (`THOUGHT_CAP`). After the cap, the last pose just continues. A finished `walk_to` occupies 8–18 s of still so the director cannot immediately reissue a wander.
+The scene asks for a plan every **8 s**, unless a think is already in flight, `walkBusy()` (walk, sit, stand, chair tween, one-shot, still hold, **wander rest**, turns), or `thoughts >= 40` (`THOUGHT_CAP`). After the cap, the last pose just continues until a **new visit** resets the counter. A finished `walk_to` occupies 8–18 s of still so the director cannot immediately reissue a wander.
 
 ### Actions
 
@@ -65,9 +65,9 @@ Chair verbs (personality is not in this list — only room facts):
 Each think POST (`src/brain/schema.ts`) includes:
 
 - `objects` with live `affordances` and poses
-- `character`: pose, seated, mood, energy (decays over time; dummy ignores it), pos
+- `character`: pose, seated, mood, energy (0–1; decays while moving, recovers a little while still; dummy and the prompt prefer still when low), pos
 - `lastActions` (last 8 `{ action, target? }` traces)
-- `user`: `stareSeconds` (hovering the canvas, production too), `poked` (dev click on the puppet)
+- `user`: `stareSeconds` (mouse over the canvas, or the page visible on touch), `poked` (dev click on the puppet)
 - `mood`, `visitCount`, `lightOn`, `visitSummary`, `failedActions` (`{ action, target? }` that failed in this room state), `trappedChair`, `backBlocked`, `chairInReach`, `failCount`, `badChairPoses`
 
 Mood is an input to the brain, not an output. The model/dummy does not set mood.
@@ -141,7 +141,7 @@ Lamp: walk to room center, play pull, toggle `lightOn`. Dummy rarely picks lamp 
 
 ## Dev controls
 
-Production has **no** click or keyboard cheats. Hover-stare is real in production: pointer over the canvas increments `stareSeconds`. Clicking the puppet (dev) sets `poked` for the next think tick.
+Production has **no** click or keyboard cheats. Stare is real in production: mouse over the canvas, or the page staying visible on a touch device, increments `stareSeconds`. Clicking the puppet (dev) sets `poked` and plays glare even while seated.
 
 In `npm run dev`, clicks and keys are enabled and printed to the console.
 
