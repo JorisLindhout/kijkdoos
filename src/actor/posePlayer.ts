@@ -29,6 +29,10 @@ function lowestFootY(joint: Group) {
   return min;
 }
 
+function smoothstep(t: number) {
+  return t * t * (3 - 2 * t);
+}
+
 export class PosePlayer {
   private time = 0;
   private clip = "Stand_Still";
@@ -37,7 +41,9 @@ export class PosePlayer {
   private scale = 1;
   private finished = false;
   private fade = 0;
+  private fadeDur = 0.16;
   private fadeFrom: Pose = STAND;
+  private displayed: Pose = STAND;
   onFinished: (() => void) | null = null;
 
   constructor(private readonly person: BlockPerson) {
@@ -47,21 +53,24 @@ export class PosePlayer {
   play(name: string, loop: boolean, opts?: PlayOpts) {
     const def = CLIPS[name];
     if (!def) return;
-    this.fadeFrom = this.currentPose();
+    this.fadeFrom = this.displayed;
     this.clip = name;
     this.loop = loop;
     this.paused = false;
     this.finished = false;
     this.scale = opts?.reverse ? -1 : 1;
-    this.fade = opts?.fade ?? 0.16;
+    this.fadeDur = Math.max(0, opts?.fade ?? 0.16);
+    this.fade = this.fadeDur;
     if (opts?.hold === "end") this.time = def.duration;
     else if (opts?.reverse) this.time = def.duration;
+    else if (def.kind === "walk") this.time = def.duration * 0.25;
     else this.time = 0;
     if (opts?.hold === "start") this.time = 0;
     if (opts?.hold) {
       this.paused = true;
       this.fade = 0;
-      this.apply(this.poseAt(this.time));
+      this.displayed = this.poseAt(this.time);
+      this.apply(this.displayed);
     }
   }
 
@@ -87,15 +96,17 @@ export class PosePlayer {
     }
     if (this.fade > 0) this.fade = Math.max(0, this.fade - dt);
     const pose = this.poseAt(this.time);
-    if (this.fade > 0) {
-      const u = 1 - this.fade / 0.16;
-      this.apply(lerpPose(this.fadeFrom, pose, Math.min(1, Math.max(0, u))));
-      return;
+    if (this.fade > 0 && this.fadeDur > 0) {
+      const u = 1 - this.fade / this.fadeDur;
+      this.displayed = lerpPose(this.fadeFrom, pose, smoothstep(Math.min(1, Math.max(0, u))));
+    } else {
+      this.displayed = pose;
     }
-    this.apply(pose);
+    this.apply(this.displayed);
   }
 
   walkContact(): WalkContact | null {
+    if (this.fade > 0) return null;
     const def = CLIPS[this.clip];
     if (!def || def.kind !== "walk") return null;
     const pose = this.poseAt(this.time);
@@ -133,10 +144,6 @@ export class PosePlayer {
       return walkPose((time / def.duration) * Math.PI * 2);
     }
     return sampleKeys(def, time);
-  }
-
-  private currentPose(): Pose {
-    return this.poseAt(this.time);
   }
 
   private apply(pose: Pose) {

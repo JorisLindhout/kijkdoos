@@ -160,55 +160,89 @@ const CHAIR_TWIST: Pose = {
   },
 };
 
-const KICK_WIND: Pose = {
-  ...STAND,
-  hipsY: HIP_HEIGHT - 0.02,
-  rot: {
-    ...STAND.rot,
-    torso: [6 * D, -8 * D, 4 * D],
-    head: [4 * D, -6 * D, 0],
-    thigh_r: [-22 * D, 0, 4 * D],
-    shin_r: [18 * D, 0, 0],
-    foot_r: [4 * D, 0, 0],
-    thigh_l: [6 * D, 0, -4 * D],
-    upperarm_l: [8 * D, 0, 18 * D],
-    upperarm_r: [-10 * D, 0, -16 * D],
-  },
-};
-
-const KICK_HIT: Pose = {
-  ...STAND,
-  hipsY: HIP_HEIGHT - 0.01,
-  rot: {
-    ...STAND.rot,
-    torso: [10 * D, 8 * D, -4 * D],
-    head: [6 * D, 8 * D, 0],
-    thigh_r: [-72 * D, 0, 6 * D],
-    shin_r: [12 * D, 0, 0],
-    foot_r: [8 * D, 0, 0],
+const KICK_WIND: Pose = overlay(
+  STAND,
+  {
+    torso: [8 * D, -12 * D, 6 * D],
+    head: [4 * D, -10 * D, 0],
+    thigh_r: [-16 * D, 0, 6 * D],
+    shin_r: [78 * D, 0, 0],
+    foot_r: [-10 * D, 0, 0],
     thigh_l: [8 * D, 0, -5 * D],
-    upperarm_l: [-12 * D, 0, 14 * D],
-    upperarm_r: [16 * D, 0, -22 * D],
+    shin_l: [8 * D, 0, 0],
+    upperarm_l: [14 * D, 0, 22 * D],
+    upperarm_r: [-16 * D, 0, -18 * D],
   },
-};
+  { hipsY: HIP_HEIGHT - PLANT - 0.03, hipsX: -3 * D },
+);
 
-const GLARE: Pose = {
-  hipsY: HIP_HEIGHT,
-  hipsX: 0,
-  rot: {
-    torso: [12 * D, 0, 0],
-    head: [8 * D, 6 * D, 0],
-    upperarm_l: [10 * D, 0, 10 * D],
-    lowerarm_l: [-16 * D, 0, 0],
-    upperarm_r: [10 * D, 0, -10 * D],
+const KICK_HIT: Pose = overlay(
+  STAND,
+  {
+    torso: [12 * D, 10 * D, -6 * D],
+    head: [6 * D, 10 * D, 0],
+    thigh_r: [-82 * D, 0, 6 * D],
+    shin_r: [8 * D, 0, 0],
+    foot_r: [10 * D, 0, 0],
+    thigh_l: [10 * D, 0, -6 * D],
+    shin_l: [10 * D, 0, 0],
+    upperarm_l: [-18 * D, 0, 16 * D],
+    lowerarm_l: [-12 * D, 0, 0],
+    upperarm_r: [22 * D, 0, -26 * D],
     lowerarm_r: [-16 * D, 0, 0],
-    thigh_l: [4 * D, 0, -4 * D],
-    thigh_r: [4 * D, 0, 4 * D],
   },
-};
+  { hipsY: HIP_HEIGHT - PLANT - 0.012, hipsX: 4 * D },
+);
+
+const GLARE: Pose = overlay(
+  STAND,
+  {
+    torso: [8 * D, 0, 0],
+    neck: [6 * D, 0, 0],
+    head: [6 * D, 3 * D, -4 * D],
+    upperarm_l: [-22 * D, 8 * D, 16 * D],
+    lowerarm_l: [-98 * D, 0, 8 * D],
+    hand_l: [0, 0, 10 * D],
+    upperarm_r: [-22 * D, -8 * D, -16 * D],
+    lowerarm_r: [-98 * D, 0, -8 * D],
+    hand_r: [0, 0, -10 * D],
+    thigh_l: [8 * D, 0, -7 * D],
+    shin_l: [6 * D, 0, 0],
+    thigh_r: [4 * D, 0, 7 * D],
+  },
+  { hipsY: HIP_HEIGHT - PLANT - 0.018, hipsX: 4 * D },
+);
 
 function overlay(base: Pose, rot: JointMap, extra?: Partial<Omit<Pose, "rot">>): Pose {
   return { ...base, ...extra, rot: { ...base.rot, ...rot } };
+}
+
+function withBreath(base: Pose, inhale: number): Pose {
+  const t = base.rot.torso ?? [0, 0, 0];
+  const n = base.rot.neck ?? [0, 0, 0];
+  const h = base.rot.head ?? [0, 0, 0];
+  const ul = base.rot.upperarm_l ?? [0, 0, 0];
+  const ur = base.rot.upperarm_r ?? [0, 0, 0];
+  return overlay(base, {
+    torso: [t[0] + 2.4 * D * inhale, t[1], t[2]],
+    neck: [n[0] + 1.2 * D * inhale, n[1], n[2]],
+    head: [h[0] - 0.8 * D * inhale, h[1], h[2]],
+    upperarm_l: [ul[0], ul[1], ul[2] + 3.5 * D * inhale],
+    upperarm_r: [ur[0], ur[1], ur[2] - 3.5 * D * inhale],
+  });
+}
+
+function breathCycle(base: Pose, duration: number, period = 4.6): PoseKey[] {
+  const pairs: [number, Pose][] = [[0, withBreath(base, 0)]];
+  let t = period / 2;
+  let inhale = true;
+  while (t < duration - 0.02) {
+    pairs.push([t, withBreath(base, inhale ? 1 : 0)]);
+    inhale = !inhale;
+    t += period / 2;
+  }
+  pairs.push([duration, withBreath(base, 0)]);
+  return keys(pairs);
 }
 
 const IDLE_LEFT = overlay(
@@ -273,11 +307,11 @@ const FIDGET_SCRATCH = overlay(STAND, {
 });
 
 const LOOK = overlay(STAND, {
-  torso: [8 * D, 0, 0],
-  neck: [10 * D, 0, 0],
-  head: [18 * D, 0, 0],
-  upperarm_l: [-4 * D, 0, 14 * D],
-  upperarm_r: [-4 * D, 0, -14 * D],
+  torso: [3 * D, 0, 0],
+  neck: [8 * D, 0, 0],
+  head: [6 * D, 0, 0],
+  upperarm_l: [-2 * D, 0, 12 * D],
+  upperarm_r: [-2 * D, 0, -12 * D],
 });
 
 const SHRUG = overlay(STAND, {
@@ -291,9 +325,9 @@ const SHRUG = overlay(STAND, {
 });
 
 const SIT_LOOK = overlay(SIT, {
-  torso: [8 * D, 10 * D, 0],
-  neck: [8 * D, 12 * D, 0],
-  head: [14 * D, 52 * D, 0],
+  torso: [8 * D, 8 * D, 0],
+  neck: [8 * D, 10 * D, 0],
+  head: [10 * D, 28 * D, 0],
   upperarm_l: [-8 * D, 0, 12 * D],
 });
 
@@ -407,10 +441,10 @@ function keys(pairs: [number, Pose][]): PoseKey[] {
 
 const TURN_LEFT_KEYS = keys([
   [0, STAND],
-  [0.14, TURN_WINDUP],
-  [0.4, TURN_STEP],
-  [0.62, TURN_SETTLE],
-  [0.9, STAND],
+  [0.12, TURN_WINDUP],
+  [0.32, TURN_STEP],
+  [0.5, TURN_SETTLE],
+  [0.72, STAND],
 ]);
 
 const TURN_RIGHT_KEYS = TURN_LEFT_KEYS.map((key) => ({
@@ -419,24 +453,24 @@ const TURN_RIGHT_KEYS = TURN_LEFT_KEYS.map((key) => ({
 }));
 
 export const STILL_DURATION = 18;
-export const WALK_DURATION = 1.2;
-export const WALK_HALF_STRIDE = 0.18;
-export const TURN_DURATION = 0.9;
+export const WALK_DURATION = 1.05;
+export const WALK_HALF_STRIDE = 0.26;
+export const TURN_DURATION = 0.72;
 export const SIT_DURATION = 0.85;
 export const STAND_DURATION = 0.75;
 
 export const CLIPS: Record<string, ClipDef> = {
-  Stand_Still: { kind: "keys", duration: STILL_DURATION, keys: keys([[0, STAND], [STILL_DURATION, STAND]]) },
-  Sitting_Still: { kind: "keys", duration: STILL_DURATION, keys: keys([[0, SIT], [STILL_DURATION, SIT]]) },
+  Stand_Still: { kind: "keys", duration: STILL_DURATION, keys: breathCycle(STAND, STILL_DURATION) },
+  Sitting_Still: { kind: "keys", duration: STILL_DURATION, keys: breathCycle(SIT, STILL_DURATION, 5.2) },
   Living_Idle: {
     kind: "keys",
-    duration: 4.8,
+    duration: 6,
     keys: keys([
       [0, STAND],
-      [1.2, IDLE_LEFT],
-      [2.4, IDLE_BREATH],
-      [3.6, IDLE_RIGHT],
-      [4.8, STAND],
+      [1.5, IDLE_LEFT],
+      [3, IDLE_BREATH],
+      [4.6, IDLE_RIGHT],
+      [6, STAND],
     ]),
   },
   Fidget: {
@@ -453,12 +487,12 @@ export const CLIPS: Record<string, ClipDef> = {
   },
   Look_At_User: {
     kind: "keys",
-    duration: 1.7,
+    duration: 2.2,
     keys: keys([
       [0, STAND],
-      [0.32, LOOK],
-      [1.15, LOOK],
-      [1.7, STAND],
+      [0.36, LOOK],
+      [1.55, LOOK],
+      [2.2, STAND],
     ]),
   },
   Shrug: {
@@ -574,23 +608,23 @@ export const CLIPS: Record<string, ClipDef> = {
   },
   Chair_Kick: {
     kind: "keys",
-    duration: 0.72,
+    duration: 0.78,
     keys: keys([
       [0, STAND],
-      [0.2, KICK_WIND],
+      [0.22, KICK_WIND],
       [0.34, KICK_HIT],
-      [0.5, KICK_WIND],
-      [0.72, STAND],
+      [0.48, KICK_HIT],
+      [0.78, STAND],
     ]),
   },
   Glaring: {
     kind: "keys",
-    duration: 1.15,
+    duration: 1.75,
     keys: keys([
       [0, STAND],
-      [0.22, GLARE],
-      [0.85, GLARE],
-      [1.15, STAND],
+      [0.28, GLARE],
+      [1.35, GLARE],
+      [1.75, STAND],
     ]),
   },
   Turn_Left: { kind: "keys", duration: TURN_DURATION, keys: TURN_LEFT_KEYS },
@@ -622,37 +656,39 @@ export function walkPose(phase: number): Pose {
   const rightStance = p < Math.PI;
   const u = (rightStance ? p : p - Math.PI) / Math.PI;
   const swing = Math.sin(p);
-  const air = Math.sin(u * Math.PI) ** 1.25;
+  const air = Math.sin(u * Math.PI) ** 1.15;
   const stanceZ = WALK_HALF_STRIDE * (1 - 2 * u);
   const swingZ = -stanceZ;
-  const stanceShin = 6 * D;
-  const swingShin = 6 * D + air * 34 * D;
+  const stanceShin = 8 * D;
+  const swingShin = 8 * D + air * 42 * D;
   const shinL = rightStance ? swingShin : stanceShin;
   const shinR = rightStance ? stanceShin : swingShin;
   const thighL = thighForSoleZ(rightStance ? swingZ : stanceZ, shinL);
   const thighR = thighForSoleZ(rightStance ? stanceZ : swingZ, shinR);
-  const footL = -(thighL + shinL) - (rightStance ? air * 5 * D : 0);
-  const footR = -(thighR + shinR) - (rightStance ? 0 : air * 5 * D);
+  const footL = -(thighL + shinL) - (rightStance ? air * 12 * D : 0);
+  const footR = -(thighR + shinR) - (rightStance ? 0 : air * 12 * D);
   const planted = rightStance
     ? stanceReach(thighR, shinR, footR)
     : stanceReach(thighL, shinL, footL);
+  const bob = Math.sin(u * Math.PI) * 0.012;
   return {
-    hipsY: planted - PLANT,
-    hipsX: Math.cos(p * 2) * 1.1 * D,
+    hipsY: planted - PLANT - bob,
+    hipsX: Math.cos(p * 2) * 2.2 * D,
     stance: rightStance ? "r" : "l",
     rot: {
-      torso: [2 * D, swing * 2 * D, swing * 1.5 * D],
-      head: [0, -swing * 2 * D, 0],
+      torso: [3 * D, swing * 7 * D, swing * 2.5 * D],
+      neck: [0, -swing * 3 * D, 0],
+      head: [2 * D, -swing * 6 * D, 0],
       thigh_l: [thighL, 0, -2 * D],
       shin_l: [shinL, 0, 0],
       foot_l: [footL, 0, 0],
       thigh_r: [thighR, 0, 2 * D],
       shin_r: [shinR, 0, 0],
       foot_r: [footR, 0, 0],
-      upperarm_l: [-swing * 8 * D, 0, 12 * D],
-      lowerarm_l: [-10 * D - (rightStance ? 0 : air) * 6 * D, 0, 0],
-      upperarm_r: [swing * 8 * D, 0, -12 * D],
-      lowerarm_r: [-10 * D - (rightStance ? air : 0) * 6 * D, 0, 0],
+      upperarm_l: [-swing * 22 * D, 0, 10 * D],
+      lowerarm_l: [-14 * D - Math.max(0, -swing) * 18 * D, 0, 0],
+      upperarm_r: [swing * 22 * D, 0, -10 * D],
+      lowerarm_r: [-14 * D - Math.max(0, swing) * 18 * D, 0, 0],
     },
   };
 }

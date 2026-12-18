@@ -76,7 +76,7 @@ import {
 } from "../visit";
 
 export const THOUGHT_CAP = 40;
-export const ACTOR_LOGIC = 77;
+export const ACTOR_LOGIC = 78;
 const STILL_MIN = 12;
 const STILL_MAX = 36;
 const WALK_REST_MIN = 8;
@@ -277,7 +277,7 @@ export class Controller {
   private playStandTableau(mood: Mood, metrics: ShoeboxMetrics) {
     const kind = pickWeighted<"still" | "idle" | "look" | "fidget" | "glare">(
       mood === "angry"
-        ? { still: 0.32, glare: 0.28, look: 0.22, idle: 0.12, fidget: 0.06 }
+        ? { still: 0.38, glare: 0.16, look: 0.22, idle: 0.16, fidget: 0.08 }
         : mood === "shy"
           ? { still: 0.46, idle: 0.28, look: 0.18, fidget: 0.08 }
           : mood === "happy"
@@ -785,7 +785,7 @@ export class Controller {
       }
       this.pose = "walk";
       if (this.maybeTurn()) return;
-      this.play?.(CLIP.walk, true, { fade: 0 });
+      this.play?.(CLIP.walk, true, { fade: 0.16 });
     };
     if (this.seated) {
       this.stand(beginWalk);
@@ -1200,7 +1200,7 @@ export class Controller {
     this.faceThen(best.heading, () => {
       if (!this.walk) return;
       this.pose = "walk";
-      this.play?.(CLIP.walk, true, { fade: 0.08 });
+      this.play?.(CLIP.walk, true, { fade: 0.12 });
     });
   }
 
@@ -1276,7 +1276,7 @@ export class Controller {
     }
     this.pose = "walk";
     this.footLock = null;
-    this.play?.(CLIP.walk, true, { fade: 0.08 });
+    this.play?.(CLIP.walk, true, { fade: 0.12 });
   }
 
   private faceThen(yaw: number, then: () => void) {
